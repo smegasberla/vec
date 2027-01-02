@@ -344,6 +344,85 @@ static bool test_vec_pointer(void) {
     return true;
 }
 
+static bool test_insert(void) {
+    vec_int v = {0};
+
+    /* Insert into an empty vector (should allocate and become index 0) */
+    ASSERT(vec_int_insert(&v, 10, 0));
+    ASSERT(v.length == 1);
+    ASSERT(*vec_int_get(&v, 0) == 10);
+
+    /* Insert at beginning (index 0) — everything shifts right */
+    ASSERT(vec_int_insert(&v, 5, 0));
+    ASSERT(v.length == 2);
+    ASSERT(*vec_int_get(&v, 0) == 5);
+    ASSERT(*vec_int_get(&v, 1) == 10);
+
+    /* Insert at end (index == length) — appends */
+    ASSERT(vec_int_insert(&v, 30, 2));
+    ASSERT(v.length == 3);
+    ASSERT(*vec_int_get(&v, 0) == 5);
+    ASSERT(*vec_int_get(&v, 1) == 10);
+    ASSERT(*vec_int_get(&v, 2) == 30);
+
+    /* Insert in the middle — tail shifts right */
+    ASSERT(vec_int_insert(&v, 20, 1));
+    ASSERT(v.length == 4);
+    ASSERT(*vec_int_get(&v, 0) == 5);
+    ASSERT(*vec_int_get(&v, 1) == 20);
+    ASSERT(*vec_int_get(&v, 2) == 10);
+    ASSERT(*vec_int_get(&v, 3) == 30);
+
+    /* first / last reflect the shifted contents */
+    ASSERT(*vec_int_first(&v) == 5);
+    ASSERT(*vec_int_last(&v) == 30);
+
+    /* Out-of-bounds insert fails and leaves vector unchanged */
+    ASSERT(!vec_int_insert(&v, 5, 999));
+    ASSERT(!vec_int_insert(&v, 100, 999));
+    ASSERT(v.length == 4);
+    ASSERT(*vec_int_get(&v, 0) == 5);
+    ASSERT(*vec_int_get(&v, 1) == 20);
+    ASSERT(*vec_int_get(&v, 2) == 10);
+    ASSERT(*vec_int_get(&v, 3) == 30);
+
+    
+    for (int k = 0; k < 100; k++) {
+        ASSERT(vec_int_insert(&v, k, 0));
+    }
+    
+    ASSERT(v.length == 104);
+    ASSERT(*vec_int_get(&v, 0) == 99);
+    ASSERT(*vec_int_get(&v, 99) == 0);
+    ASSERT(*vec_int_get(&v, 100) == 5);
+    ASSERT(*vec_int_get(&v, 103) == 30);
+
+    vec_int_free(&v);
+    return true;
+}
+
+static bool test_insert_struct(void) {
+    vec_point v = {0};
+
+    point_t a = {1, 2};
+    point_t b = {3, 4};
+    point_t c = {5, 6};
+
+    ASSERT(vec_point_push(&v, a));
+    ASSERT(vec_point_push(&v, b));
+
+    /* Insert in middle with a non-1-byte type: checks memmove count uses sizeof *v->data */
+    ASSERT(vec_point_insert(&v, c, 1));
+    ASSERT(v.length == 3);
+
+    ASSERT(vec_point_get(&v, 0)->x == 1 && vec_point_get(&v, 0)->y == 2);
+    ASSERT(vec_point_get(&v, 1)->x == 5 && vec_point_get(&v, 1)->y == 6);
+    ASSERT(vec_point_get(&v, 2)->x == 3 && vec_point_get(&v, 2)->y == 4);
+
+    vec_point_free(&v);
+    return true;
+}
+
 /* -------------------------------------------------------------------------
  * main
  * ---------------------------------------------------------------------- */
@@ -366,6 +445,9 @@ int main(void) {
     RUN_TEST(test_vec_double);
     RUN_TEST(test_vec_struct);
     RUN_TEST(test_vec_pointer);
+    
+    RUN_TEST(test_insert);
+    RUN_TEST(test_insert_struct);
 
     printf("\nResult: %d passed, %d failed (%d total)\n",
            g_tests_passed, g_tests_failed, g_tests_run);

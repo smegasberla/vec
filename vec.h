@@ -104,4 +104,25 @@
         \
         return &v->data[v->length - 1]; \
         \
-    }
+    } \
+        static inline bool NAME##_insert(NAME *v, TYPE data, size_t i) { \
+        if (i > v->length) return false; \
+        \
+        if (v->length == v->capacity) { \
+            size_t nc = v->capacity ? v->capacity * 2 : START_CAP; \
+            if (nc > SIZE_MAX / sizeof(TYPE)) return false; \
+            TYPE *nd = realloc(v->data, nc * sizeof *nd); \
+            if (!nd) return false; \
+            v->data = nd; \
+            v->capacity = nc; \
+        } \
+        \
+        if (i < v->length) { \
+            memmove(&v->data[i + 1], &v->data[i], \
+                    (v->length - i) * sizeof *v->data); \
+        } \
+        \
+        v->data[i] = data; \
+        v->length++; \
+        return true; \
+    } \
